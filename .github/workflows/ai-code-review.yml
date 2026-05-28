@@ -25,14 +25,14 @@ jobs:
           node-version: 20
 
       - name: Install dependencies
-        run: npm install @octokit/rest openai
+        run: npm install @octokit/rest @google/genai
 
       - name: Run AI code review
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+            GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+            GITHUB_REPOSITORY: ${{ github.repository }}
+            PR_NUMBER: ${{ github.event.pull_request.number }}
+            BASE_SHA: ${{ github.event.pull_request.base.sha }}
+            HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/ai-review.cjs

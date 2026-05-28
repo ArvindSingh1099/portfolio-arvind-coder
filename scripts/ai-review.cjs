@@ -1,9 +1,9 @@
 const { execSync } = require("child_process");
 const { Octokit } = require("@octokit/rest");
-const OpenAI = require("openai");
+const { GoogleGenAI } = require("@google/genai");
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+const ai = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
 });
 
 const octokit = new Octokit({
@@ -14,45 +14,50 @@ const [owner, repo] = process.env.GITHUB_REPOSITORY.split("/");
 const pull_number = Number(process.env.PR_NUMBER);
 
 function getDiff() {
-  const diff = execSync(
+  return execSync(
     `git diff --unified=0 ${process.env.BASE_SHA} ${process.env.HEAD_SHA}`,
     { encoding: "utf8", maxBuffer: 1024 * 1024 * 10 }
   );
-
-  return diff;
 }
 
 async function reviewCode(diff) {
   const prompt = `
 You are a senior software engineer reviewing a GitHub pull request.
 
-Review the following git diff.
+Review only the changed code from this git diff.
 
 Focus on:
+- Security vulnerabilities
 - Bugs
-- Security issues
-- Performance problems
-- Bad patterns
+- Performance issues
 - Missing error handling
 - Edge cases
 - Code readability
-- Test coverage
+- Missing tests
 
-Avoid unnecessary comments.
-If the code looks good, say that clearly.
+For each issue, provide:
+1. Severity: Critical / High / Medium / Low
+2. File or area
+3. Problem
+4. Why it matters
+5. Suggested fix
 
-Return the review in Markdown.
+Important rules:
+- Do not invent issues.
+- Do not comment on unchanged code.
+- Do not comment on formatting unless it affects readability.
+- If no major issues exist, say: "No major issues found."
 
 Git diff:
 ${diff}
 `;
 
-  const response = await openai.responses.create({
-    model: "gpt-4.1-mini",
-    input: prompt,
+  const response = await ai.models.generateContent({
+    model: "gemini-2.5-flash",
+    contents: prompt,
   });
 
-  return response.output_text;
+  return response.text || "No review generated.";
 }
 
 async function postComment(review) {
@@ -60,11 +65,15 @@ async function postComment(review) {
     owner,
     repo,
     issue_number: pull_number,
-    body: `## 🤖 AI Code Review\n\n${review}`,
+    body: `## 🤖 Gemini AI Code Review\n\n${review}`,
   });
 }
 
 async function main() {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error("GEMINI_API_KEY is missing. Add it in GitHub Actions secrets.");
+  }
+
   const diff = getDiff();
 
   if (!diff.trim()) {
@@ -75,7 +84,7 @@ async function main() {
   const review = await reviewCode(diff);
   await postComment(review);
 
-  console.log("AI review posted successfully.");
+  console.log("Gemini review posted successfully.");
 }
 
 main().catch((error) => {
